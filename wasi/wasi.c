@@ -2718,10 +2718,10 @@ convertTimespec(
     struct timespec t
 ) {
 #ifdef _NEXT_SOURCE
-    return t.ts_sec * NSEC_PER_SEC
+    return (I64)t.ts_sec * NSEC_PER_SEC
            + t.ts_nsec;
 #else
-    return t.tv_sec * NSEC_PER_SEC
+    return (I64)t.tv_sec * NSEC_PER_SEC
            + t.tv_nsec;
 #endif
 }
@@ -2732,7 +2732,7 @@ I64
 convertTimeval(
     struct timeval t
 ) {
-    return t.tv_sec * NSEC_PER_SEC
+    return (I64)t.tv_sec * NSEC_PER_SEC
            + t.tv_usec * NSEC_PER_USEC;
 }
 
