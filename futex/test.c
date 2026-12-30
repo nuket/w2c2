@@ -12,5 +12,6 @@ main(void) {
     testMapFree();
     testAtomics();
     testFutex();
+    testFutexTimeout();
     return 0;
 }

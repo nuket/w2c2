@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <time.h>
 #if HAS_UNISTD
 #include <unistd.h>
 #endif
@@ -134,4 +135,58 @@ testFutex(void) {
     wasmMemoryFree(mem);
 
     fprintf(stderr, "PASS testFutex\n");
+}
+
+void
+testFutexTimeout(void) {
+    /*
+     * Longer than 2^31 nanoseconds: a timeout cut to 32 bits
+     * before it is split into seconds and nanoseconds is wrong from there on.
+     */
+    const I64 timeout = (I64)3 * 1000000000;
+    const U32 waitAddress = 10 * sizeof(U32);
+
+    wasmMemory* mem = NULL;
+    time_t start;
+    double elapsed;
+    U32 result;
+
+    mem = wasmMemoryAllocate(1, 1, true);
+
+    /* Nobody notifies, so the wait must last until the timeout expires */
+    start = time(NULL);
+    result = wasmMemoryAtomicWait(
+        mem,
+        waitAddress,
+        0,
+        timeout,
+        false
+    );
+    elapsed = difftime(time(NULL), start);
+
+    if (result != 2) {
+        fprintf(
+            stderr,
+            "FAIL testFutexTimeout: expected timed-out (2), got %lu\n",
+            (unsigned long)result
+        );
+        exit(1);
+    }
+
+    /*
+     * time() counts whole seconds, and a wait may end a moment early,
+     * so three seconds are seen as at least two.
+     */
+    if (elapsed < 2.0) {
+        fprintf(
+            stderr,
+            "FAIL testFutexTimeout: waited %.0f s of 3 s\n",
+            elapsed
+        );
+        exit(1);
+    }
+
+    wasmMemoryFree(mem);
+
+    fprintf(stderr, "PASS testFutexTimeout\n");
 }
