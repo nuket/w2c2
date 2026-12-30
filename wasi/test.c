@@ -14,6 +14,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#if HAS_FUTIMES && !HAS_FUTIMENS
+#include <sys/time.h>
+#endif
 #include <time.h>
 #include <signal.h>
 #include "mac.h"
@@ -1103,6 +1106,30 @@ static void testNativeFileTimes(int fd, U64* atime, U64* mtime) {
     CHECK_IO(futimens(fd, times) == 0);
 }
 
+#elif HAS_FUTIMES
+
+static void testNativeFileTimes(int fd, U64* atime, U64* mtime) {
+    struct timeval times[2];
+    struct stat st;
+    times[0].tv_sec = (time_t)(*atime / W2C2_LL(1000000000));
+    times[0].tv_usec = (long)(*atime % W2C2_LL(1000000000) / 1000);
+    times[1].tv_sec = (time_t)(*mtime / W2C2_LL(1000000000));
+    times[1].tv_usec = (long)(*mtime % W2C2_LL(1000000000) / 1000);
+    /* Measure the precision exposed by the native filesystem and stat API.
+     * futimes passes microseconds, but the filesystem may keep fewer:
+     * HFS+ keeps whole seconds.
+     */
+    CHECK_IO(futimes(fd, times) == 0);
+    CHECK_IO(fstat(fd, &st) == 0);
+    *atime = testStatTime(&st, false);
+    *mtime = testStatTime(&st, true);
+    /* Clear the baseline
+     * so a WASI implementation that does nothing fails.
+     */
+    memset(times, 0, sizeof(times));
+    CHECK_IO(futimes(fd, times) == 0);
+}
+
 #endif
 
 static void testFdFilestatSetTimes(TestFdSetTimes setTimes) {
@@ -1122,12 +1149,7 @@ static void testFdFilestatSetTimes(TestFdSetTimes setTimes) {
     CHECK_IO(fd >= 0);
     CHECK_IO(wasiFileDescriptorAdd(fd, NULL, &wasiFD));
 #if HAS_FUTIMENS || HAS_FUTIMES
-#if HAS_FUTIMENS
     testNativeFileTimes(fd, &expectedAtime, &expectedMtime);
-#else
-    expectedAtime -= expectedAtime % 1000;
-    expectedMtime -= expectedMtime % 1000;
-#endif
     CHECK_IO(setTimes(
         NULL,
         wasiFD,
@@ -1271,7 +1293,7 @@ static void testPathFilestatSetTimes(
     expectedMtime -= expectedMtime % W2C2_LL(1000000000);
 #endif
 #endif
-#if HAS_FUTIMENS
+#if HAS_FUTIMENS || HAS_FUTIMES
     testNativeFileTimes(fd, &expectedAtime, &expectedMtime);
 #endif
     CHECK_IO(setPath(
