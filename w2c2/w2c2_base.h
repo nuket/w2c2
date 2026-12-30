@@ -808,8 +808,8 @@ wasmCondRelativeWait(
     }
     TIMEVAL_TO_TIMESPEC(&tv, &absoluteTimeout);
 #endif
-    absoluteTimeout.tv_sec += (time_t)relativeTimeout / NS_PER_S;
-    absoluteTimeout.tv_nsec += (long int)relativeTimeout % NS_PER_S;
+    absoluteTimeout.tv_sec += (time_t)(relativeTimeout / NS_PER_S);
+    absoluteTimeout.tv_nsec += (long int)(relativeTimeout % NS_PER_S);
     if (absoluteTimeout.tv_nsec >= NS_PER_S) {
         absoluteTimeout.tv_nsec -= NS_PER_S;
         absoluteTimeout.tv_sec++;
